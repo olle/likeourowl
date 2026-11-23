@@ -43,8 +43,11 @@ owl> ...
 ```
 
 Anything that is not a command is sent to the model. `ask <question>` does the same as one explicit
-turn, `chat` starts a conversation with follow-up context, `forget` clears it, and `help` lists
-everything. `quit` exits.
+turn, `chat` starts a conversation with follow-up context, `forget` clears it, `status` checks the
+LLM connection, and `help` lists everything. `quit` exits.
+
+The same connection check runs on startup; if the model server is unreachable or the configured
+model is not listed, the application fails with an error instead of starting with a broken chat.
 
 **3. Or use the web API:**
 

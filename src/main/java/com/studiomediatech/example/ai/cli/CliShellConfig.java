@@ -38,9 +38,10 @@ class CliShellConfig {
         return args -> System.out.println("""
 
                 LikeOurOwl - Dutch railway services, March 2025
-                  chat   start a conversation (answers stream in)
-                  ask    one-off question, e.g. ask how many stops did Utrecht Centraal have?
-                  help   list all commands, quit to exit
+                  chat    start a conversation (answers stream in)
+                  ask     one-off question, e.g. ask how many stops did Utrecht Centraal have?
+                  status  check the LLM connection
+                  help    list all commands, quit to exit
 
                 Or just type a question - anything that is not a command is sent to the model.
                 """);
