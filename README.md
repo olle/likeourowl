@@ -1,7 +1,7 @@
 # Do you like our owl?
 
 This is an experiment in using [Spring AI](https://spring.io/projects/spring-ai) to let a language model
-talk to real data. A local model, served by LM Studio over its OpenAI-compatible API, gets a single tool
+talk to real data. A local model, served over an OpenAI-compatible API, gets a single tool
 that runs read-only SQL against March 2025 Dutch railway data loaded into DuckDB — 1.9 million rows of
 stops, services and delays. Nothing is pre-computed and nothing is hard-coded into the prompt: the model
 sees the table schema, writes its own queries, and answers in plain language. You can talk to it from an
@@ -12,28 +12,17 @@ interactive terminal (Spring Shell) or over a small HTTP API, whichever you pref
 **Prerequisites**
 
 - Java 25
-- A model server, either:
-  - [LM Studio](https://lmstudio.ai/) with a chat model loaded and its local server running
-    (default: `http://192.168.0.136:1234/v1`), or
-  - [Ollama](https://ollama.com/) started with Docker Compose (see below)
+- [Docker](https://www.docker.com/) (for the default [Ollama](https://ollama.com/) model server)
 
-**Option A — LM Studio**
-
-**1. Point the app at your model server** (skip if the default already matches):
+**Start everything with one command:**
 
 ```bash
-export SPRING_AI_OPENAI_BASE_URL=http://localhost:1234/v1
+make run
 ```
 
-The URL must include `/v1`. The model name is set in `src/main/resources/application.properties`
-(`spring.ai.openai.chat.options.model`, default `qwen/qwen3.8-27b`) — change it to whatever
-`GET /v1/models` reports.
-
-**2. Start the terminal chat:**
-
-```bash
-make start
-```
+This starts Ollama in Docker, pulls or refreshes the `qwen3:8b` model, then compiles and launches
+the interactive terminal chat against it. The model lives in a Docker volume, so later starts are
+fast.
 
 On first start the railway data is downloaded into `data/likeourowl.duckdb` (about 2 seconds, 36 MB);
 later starts reuse it. Then just type a question at the prompt:
@@ -53,35 +42,36 @@ LLM connection, and `help` lists everything. `quit` exits.
 The same connection check runs on startup; if the model server is unreachable or the configured
 model is not listed, the application fails with an error instead of starting with a broken chat.
 
-**Option B — Ollama in Docker**
+Use a different model with `make run MODEL=qwen3:4b` (any name `ollama pull` accepts). Stop the
+model server with `make ai-down` (or `docker compose down -v` to also remove downloaded models).
 
-Start Ollama and download a chat model:
+## Other ways to run
 
-```bash
-make ai-up
-```
+**LM Studio instead of Ollama**
 
-This runs Ollama on `http://localhost:11434` and pulls `qwen3:8b` into a Docker
-volume on first start (override with `LIKEOUROWL_OLLAMA_MODEL=...`). To pull
-another model later: `make ai-model MODEL=qwen3:4b`. Point the app at the
-server and select the same model name:
+Point the app at your [LM Studio](https://lmstudio.ai/) server, with a chat model loaded and its
+local server running:
 
 ```bash
-export SPRING_AI_OPENAI_BASE_URL=http://localhost:11434/v1
-export SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=qwen3:8b
-export SPRING_AI_OPENAI_CHAT_OPTIONS_REASONING_EFFORT=none
+export SPRING_AI_OPENAI_BASE_URL=http://localhost:1234/v1
 make start
 ```
 
-`reasoning_effort=none` turns off Qwen3's thinking mode, which otherwise
-produces long reasoning loops on the OpenAI-compatible endpoint.
+The URL must include `/v1`. The model name is set in
+`src/main/resources/application.properties` (`spring.ai.openai.chat.options.model`, default
+`qwen/qwen3.8-27b`) — change it to whatever `GET /v1/models` reports.
 
-Stop the server with `make ai-down` (or `docker compose down -v` to also remove
-the downloaded models).
+**Just the web API**
 
-**Or use the web API:**
+The same app can serve HTTP instead of the terminal. Start the default Ollama setup, then run the
+app without the `--cli` flag:
 
 ```bash
+make ai-up
+make ai-model
+SPRING_AI_OPENAI_BASE_URL=http://localhost:11434/v1 \
+SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=qwen3:8b \
+SPRING_AI_OPENAI_CHAT_OPTIONS_REASONING_EFFORT=none \
 ./mvnw spring-boot:run
 ```
 
@@ -93,3 +83,27 @@ curl -s -X POST http://localhost:8080/api/chat \
 
 `POST /api/chat` returns `{"reply":"..."}`; `POST /api/chat/stream` streams the answer as
 server-sent events.
+
+**Ollama, step by step**
+
+`make run` does this for you; the individual steps are:
+
+```bash
+make ai-up      # start Ollama on http://localhost:11434
+make ai-model   # pull or refresh qwen3:8b (override: MODEL=qwen3:4b)
+make start      # run the terminal chat
+```
+
+`make ai-up` passes the selected model to Docker Compose, which pulls it on first start. The
+`make start` target connects to whatever is configured in `application.properties`, so when running
+the steps separately, point it at Ollama and disable Qwen3's thinking mode first:
+
+```bash
+export SPRING_AI_OPENAI_BASE_URL=http://localhost:11434/v1
+export SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=qwen3:8b
+export SPRING_AI_OPENAI_CHAT_OPTIONS_REASONING_EFFORT=none
+make start
+```
+
+`reasoning_effort=none` turns off Qwen3's thinking mode, which otherwise
+produces long reasoning loops on the OpenAI-compatible endpoint.
