@@ -30,7 +30,7 @@ class ChatClientConfig {
 
                 Rules:
                 - Quote every identifier in SQL: names contain spaces and colons.
-                - Send exactly one read-only SELECT statement per call.
+                - Send exactly one read-only SELECT statement per call, without a trailing semicolon.
                 - Results are capped at 50 rows, so aggregate instead of dumping raw rows.
                 - If a query fails, read the error and retry with corrected SQL.
                 """.formatted(repository.schema());

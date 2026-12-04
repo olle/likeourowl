@@ -25,7 +25,8 @@ public class ServicesQueryTool {
             Runs one read-only SQL SELECT statement against the Dutch railway
             'services' table (DuckDB, March 2025) and returns the rows as a
             markdown table. Column names contain spaces and colons, so quote
-            every identifier with double quotes. Returns at most 50 rows.
+            every identifier with double quotes. Do not end the SQL with a
+            semicolon. Returns at most 50 rows.
             """)
     public String queryServices(@ToolParam(description = "A single SQL SELECT statement") String sql) {
         try {

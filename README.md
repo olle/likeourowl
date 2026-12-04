@@ -12,8 +12,12 @@ interactive terminal (Spring Shell) or over a small HTTP API, whichever you pref
 **Prerequisites**
 
 - Java 25
-- [LM Studio](https://lmstudio.ai/) with a chat model loaded and its local server running
-  (default: `http://192.168.0.136:1234/v1`)
+- A model server, either:
+  - [LM Studio](https://lmstudio.ai/) with a chat model loaded and its local server running
+    (default: `http://192.168.0.136:1234/v1`), or
+  - [Ollama](https://ollama.com/) started with Docker Compose (see below)
+
+**Option A — LM Studio**
 
 **1. Point the app at your model server** (skip if the default already matches):
 
@@ -49,7 +53,33 @@ LLM connection, and `help` lists everything. `quit` exits.
 The same connection check runs on startup; if the model server is unreachable or the configured
 model is not listed, the application fails with an error instead of starting with a broken chat.
 
-**3. Or use the web API:**
+**Option B — Ollama in Docker**
+
+Start Ollama and download a chat model:
+
+```bash
+make ai-up
+```
+
+This runs Ollama on `http://localhost:11434` and pulls `qwen3:8b` into a Docker
+volume on first start (override with `LIKEOUROWL_OLLAMA_MODEL=...`). To pull
+another model later: `make ai-model MODEL=qwen3:4b`. Point the app at the
+server and select the same model name:
+
+```bash
+export LIKEOUROWL_AI_BASE_URL=http://localhost:11434/v1
+export SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=qwen3:8b
+export SPRING_AI_OPENAI_CHAT_OPTIONS_REASONING_EFFORT=none
+make start
+```
+
+`reasoning_effort=none` turns off Qwen3's thinking mode, which otherwise
+produces long reasoning loops on the OpenAI-compatible endpoint.
+
+Stop the server with `make ai-down` (or `docker compose down -v` to also remove
+the downloaded models).
+
+**Or use the web API:**
 
 ```bash
 ./mvnw spring-boot:run
