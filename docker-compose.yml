@@ -1,0 +1,35 @@
+# Local Ollama model server for LikeOurOwl.
+#
+#   docker compose up -d
+#
+# Ollama listens on http://localhost:11434 and exposes an OpenAI-compatible
+# API under /v1. Downloaded models are kept in the `ollama-models` volume, so
+# the one-shot `ollama-pull` service only fetches a model the first time.
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Pulls the model once the server is healthy. Override the model with e.g.
+  #   LIKEOUROWL_OLLAMA_MODEL=qwen3:4b docker compose up -d
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${LIKEOUROWL_OLLAMA_MODEL:-qwen3:8b}"]
+    restart: "no"
+
+volumes:
+  ollama-models:
