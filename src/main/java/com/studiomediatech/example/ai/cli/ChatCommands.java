@@ -16,7 +16,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties;
 import org.springframework.context.annotation.Profile;
 import org.springframework.shell.core.InputReader;
 import org.springframework.shell.core.command.CommandContext;
@@ -45,9 +45,9 @@ class ChatCommands {
     private final String baseUrl;
     private final List<Message> history = new ArrayList<>();
 
-    ChatCommands(ChatClient chatClient, @Value("${likeourowl.ai.base-url}") String baseUrl) {
+    ChatCommands(ChatClient chatClient, OpenAiCommonProperties connectionProperties) {
         this.chatClient = chatClient;
-        this.baseUrl = baseUrl;
+        this.baseUrl = connectionProperties.getBaseUrl();
     }
 
     @Command(name = "ask", group = "LikeOurOwl", description = "Ask a single question about the railway data",

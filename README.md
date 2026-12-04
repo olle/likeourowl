@@ -22,7 +22,7 @@ interactive terminal (Spring Shell) or over a small HTTP API, whichever you pref
 **1. Point the app at your model server** (skip if the default already matches):
 
 ```bash
-export LIKEOUROWL_AI_BASE_URL=http://localhost:1234/v1
+export SPRING_AI_OPENAI_BASE_URL=http://localhost:1234/v1
 ```
 
 The URL must include `/v1`. The model name is set in `src/main/resources/application.properties`
@@ -67,7 +67,7 @@ another model later: `make ai-model MODEL=qwen3:4b`. Point the app at the
 server and select the same model name:
 
 ```bash
-export LIKEOUROWL_AI_BASE_URL=http://localhost:11434/v1
+export SPRING_AI_OPENAI_BASE_URL=http://localhost:11434/v1
 export SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=qwen3:8b
 export SPRING_AI_OPENAI_CHAT_OPTIONS_REASONING_EFFORT=none
 make start

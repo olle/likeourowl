@@ -10,6 +10,8 @@ import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.model.openai.autoconfigure.OpenAiChatProperties;
+import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties;
 
 class LlmStatusServiceTest {
 
@@ -57,8 +59,14 @@ class LlmStatusServiceTest {
     }
 
     private LlmStatusService service() {
-        return new LlmStatusService("http://localhost:" + server.getAddress().getPort() + "/v1/",
-                "test-key", "test-model");
+        OpenAiCommonProperties connectionProperties = new OpenAiCommonProperties();
+        connectionProperties.setBaseUrl("http://localhost:" + server.getAddress().getPort() + "/v1/");
+        connectionProperties.setApiKey("test-key");
+
+        OpenAiChatProperties chatProperties = new OpenAiChatProperties();
+        chatProperties.setModel("test-model");
+
+        return new LlmStatusService(connectionProperties, chatProperties);
     }
 
     private void startServer(int statusCode, String body) throws IOException {

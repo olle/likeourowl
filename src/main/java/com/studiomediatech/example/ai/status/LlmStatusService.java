@@ -2,7 +2,8 @@ package com.studiomediatech.example.ai.status;
 
 import java.time.Duration;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.ai.model.openai.autoconfigure.OpenAiChatProperties;
+import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
@@ -25,14 +26,12 @@ public class LlmStatusService {
     private final String baseUrl;
     private final String model;
 
-    LlmStatusService(@Value("${likeourowl.ai.base-url}") String baseUrl,
-            @Value("${spring.ai.openai.api-key}") String apiKey,
-            @Value("${spring.ai.openai.chat.options.model}") String model) {
-        this.baseUrl = stripTrailingSlash(baseUrl);
-        this.model = model;
+    LlmStatusService(OpenAiCommonProperties connectionProperties, OpenAiChatProperties chatProperties) {
+        this.baseUrl = stripTrailingSlash(connectionProperties.getBaseUrl());
+        this.model = chatProperties.getModel();
         this.restClient = RestClient.builder()
                 .requestFactory(requestFactory())
-                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
+                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + connectionProperties.getApiKey())
                 .build();
     }
 
