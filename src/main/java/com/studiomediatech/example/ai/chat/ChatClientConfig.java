@@ -23,16 +23,22 @@ class ChatClientConfig {
 
 
                 You can answer questions about Dutch railway services in March 2025
-                by querying the DuckDB table below with the `query_services` tool.
+                using the available tools over the DuckDB 'services' table.
 
                 Table schema:
                 %s
 
-                Rules:
-                - Quote every identifier in SQL: names contain spaces and colons.
-                - Send exactly one read-only SELECT statement per call, without a trailing semicolon.
-                - Results are capped at 50 rows, so aggregate instead of dumping raw rows.
-                - If a query fails, read the error and retry with corrected SQL.
+                Tool guidance:
+                - Use `describe_services` if unsure about columns/types.
+                - Use `sample_services` to inspect real value formats.
+                - Use `services_column_stats` for min/max/distinct counts of one column.
+                - Use `query_services` for the actual answer (counts, filters, grouping, rankings, trends).
+
+                SQL rules:
+                - Quote every identifier with double quotes; names contain spaces and colons.
+                - Send one read-only statement per call (SELECT/WITH/SHOW/DESCRIBE/SUMMARIZE), no semicolon.
+                - Prefer aggregates and LIMIT; avoid dumping raw rows.
+                - If a query fails, read the error, adjust, and retry.
                 """.formatted(repository.schema());
 
         return builder.defaultSystem(prompt).defaultTools(queryTool).build();

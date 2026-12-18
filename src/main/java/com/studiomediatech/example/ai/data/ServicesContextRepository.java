@@ -52,25 +52,76 @@ public class ServicesContextRepository {
         return find(sql, DEFAULT_MAX_ROWS);
     }
 
+    public List<String> columns() {
+        return jdbc.queryForList("DESCRIBE services").stream()
+                .map(row -> String.valueOf(row.get("column_name")))
+                .toList();
+    }
+
+    public List<Map<String, Object>> sample(int maxRows) {
+        int limit = Math.clamp(maxRows, 1, 20);
+        return find("SELECT * FROM services", limit);
+    }
+
+    public List<Map<String, Object>> columnStats(String column) {
+        String quoted = quotedColumn(column);
+        String sql = "SELECT "
+                + "count(*) AS row_count, "
+                + "count(" + quoted + ") AS non_null_count, "
+                + "count(DISTINCT " + quoted + ") AS distinct_count, "
+                + "min(" + quoted + ") AS min_value, "
+                + "max(" + quoted + ") AS max_value "
+                + "FROM services";
+        return jdbc.queryForList(sql);
+    }
+
+    private String quotedColumn(String column) {
+        if (column == null || column.isBlank()) {
+            throw new IllegalArgumentException("Column name is required");
+        }
+        String name = column.strip();
+        boolean exists = columns().stream().anyMatch(name::equals);
+        if (!exists) {
+            throw new IllegalArgumentException("Unknown column: " + name + ". Available columns: " + String.join(", ", columns()));
+        }
+        return "\"" + name.replace("\"", "\"\"") + "\"";
+    }
+
+    private static String normalize(String sql) {
+        String statement = sql == null ? "" : sql.strip();
+        while (statement.endsWith(";")) {
+            statement = statement.substring(0, statement.length() - 1).stripTrailing();
+        }
+        return statement;
+    }
+
+    private static boolean isMetadataStatement(String lower) {
+        return lower.startsWith("show") || lower.startsWith("describe") || lower.startsWith("summarize");
+    }
+
     /**
      * Runs a single read-only query and returns at most {@code maxRows} rows.
      *
-     * @throws IllegalArgumentException if the statement is not a SELECT
+     * @throws IllegalArgumentException if the statement is not read-only SQL
      */
     public List<Map<String, Object>> find(String sql, int maxRows) {
-        String statement = sql == null ? "" : sql.strip();
+        String statement = normalize(sql);
         String lower = statement.toLowerCase(Locale.ROOT);
-        if (!lower.startsWith("select") && !lower.startsWith("with")) {
-            throw new IllegalArgumentException("Only SELECT queries are allowed");
+        if (!lower.startsWith("select") && !lower.startsWith("with")
+                && !lower.startsWith("show") && !lower.startsWith("describe")
+                && !lower.startsWith("summarize")) {
+            throw new IllegalArgumentException(
+                    "Only read-only queries are allowed (SELECT/WITH/SHOW/DESCRIBE/SUMMARIZE)");
         }
         if (statement.contains(";")) {
-            throw new IllegalArgumentException("Only a single statement is allowed");
+            throw new IllegalArgumentException("Only a single statement is allowed (no semicolon)");
         }
 
         int limit = Math.clamp(maxRows, 1, HARD_MAX_ROWS);
-        String capped = "SELECT * FROM (" + statement + ") AS result LIMIT " + limit;
+        String executable = isMetadataStatement(lower) ? statement
+                : "SELECT * FROM (" + statement + ") AS result LIMIT " + limit;
 
-        return jdbc.query(capped, (rs, rowNum) -> {
+        List<Map<String, Object>> rows = jdbc.query(executable, (rs, rowNum) -> {
             var row = new LinkedHashMap<String, Object>();
             var meta = rs.getMetaData();
             for (int i = 1; i <= meta.getColumnCount(); i++) {
@@ -78,5 +129,6 @@ public class ServicesContextRepository {
             }
             return row;
         });
+        return isMetadataStatement(lower) && rows.size() > limit ? rows.subList(0, limit) : rows;
     }
 }
