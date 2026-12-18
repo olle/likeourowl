@@ -1,7 +1,8 @@
 package com.studiomediatech.example.ai.chat;
 
-import com.studiomediatech.example.ai.data.ServicesContextRepository;
 import com.studiomediatech.example.ai.data.ServicesQueryTool;
+import com.studiomediatech.example.ai.semantic.SemanticCatalogService;
+import com.studiomediatech.example.ai.semantic.SemanticQueryTool;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,34 +14,29 @@ import org.springframework.context.annotation.DependsOn;
 class ChatClientConfig {
 
     @Bean
-    @DependsOn("servicesDataLoader") // the prompt embeds the schema, so the data must be loaded first
+    @DependsOn("servicesDataLoader")
     ChatClient chatClient(ChatClient.Builder builder,
-            ServicesContextRepository repository,
+            SemanticCatalogService semanticCatalog,
             ServicesQueryTool queryTool,
+            SemanticQueryTool semanticTool,
             @Value("${likeourowl.chat.system-prompt}") String systemPrompt) {
 
-        String prompt = systemPrompt + """
-
-
-                You can answer questions about Dutch railway services in March 2025
-                using the available tools over the DuckDB 'services' table.
-
-                Table schema:
-                %s
+        String prompt = systemPrompt + "\n\n" + semanticCatalog.promptView() + """
 
                 Tool guidance:
-                - Use `describe_services` if unsure about columns/types.
-                - Use `sample_services` to inspect real value formats.
-                - Use `services_column_stats` for min/max/distinct counts of one column.
-                - Use `query_services` for the actual answer (counts, filters, grouping, rankings, trends).
+                - Use list_metrics to discover logical metrics/dimensions and filter syntax.
+                - Use describe_metric when a metric name is ambiguous.
+                - Use query_metrics for counts, delays, cancellations, rankings, and trends.
+                - Use describe_services/sample_services/services_column_stats for physical data inspection.
+                - Use query_services only as a last resort for queries the semantic tools cannot express.
 
-                SQL rules:
-                - Quote every identifier with double quotes; names contain spaces and colons.
+                SQL rules for query_services:
+                - Quote every identifier with double quotes; physical names contain spaces and colons.
                 - Send one read-only statement per call (SELECT/WITH/SHOW/DESCRIBE/SUMMARIZE), no semicolon.
                 - Prefer aggregates and LIMIT; avoid dumping raw rows.
                 - If a query fails, read the error, adjust, and retry.
-                """.formatted(repository.schema());
+                """;
 
-        return builder.defaultSystem(prompt).defaultTools(queryTool).build();
+        return builder.defaultSystem(prompt).defaultTools(queryTool, semanticTool).build();
     }
 }

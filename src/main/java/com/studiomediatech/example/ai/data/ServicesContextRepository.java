@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import com.studiomediatech.example.ai.tracking.InteractionLogService;
+import com.studiomediatech.example.ai.tracking.QueryContext;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -22,9 +25,11 @@ public class ServicesContextRepository {
     private static final int HARD_MAX_ROWS = 1_000;
 
     private final JdbcTemplate jdbc;
+    private final InteractionLogService interactionLog;
 
-    public ServicesContextRepository(JdbcTemplate jdbc) {
+    public ServicesContextRepository(JdbcTemplate jdbc, InteractionLogService interactionLog) {
         this.jdbc = jdbc;
+        this.interactionLog = interactionLog;
     }
 
     public long rowCount() {
@@ -49,7 +54,7 @@ public class ServicesContextRepository {
     }
 
     public List<Map<String, Object>> find(String sql) {
-        return find(sql, DEFAULT_MAX_ROWS);
+        return find(sql, DEFAULT_MAX_ROWS, null);
     }
 
     public List<String> columns() {
@@ -59,11 +64,19 @@ public class ServicesContextRepository {
     }
 
     public List<Map<String, Object>> sample(int maxRows) {
+        return sample(maxRows, null);
+    }
+
+    public List<Map<String, Object>> sample(int maxRows, QueryContext context) {
         int limit = Math.clamp(maxRows, 1, 20);
-        return find("SELECT * FROM services", limit);
+        return find("SELECT * FROM services", limit, context);
     }
 
     public List<Map<String, Object>> columnStats(String column) {
+        return columnStats(column, null);
+    }
+
+    public List<Map<String, Object>> columnStats(String column, QueryContext context) {
         String quoted = quotedColumn(column);
         String sql = "SELECT "
                 + "count(*) AS row_count, "
@@ -72,7 +85,7 @@ public class ServicesContextRepository {
                 + "min(" + quoted + ") AS min_value, "
                 + "max(" + quoted + ") AS max_value "
                 + "FROM services";
-        return jdbc.queryForList(sql);
+        return find(sql, 1, context);
     }
 
     private String quotedColumn(String column) {
@@ -105,30 +118,47 @@ public class ServicesContextRepository {
      * @throws IllegalArgumentException if the statement is not read-only SQL
      */
     public List<Map<String, Object>> find(String sql, int maxRows) {
-        String statement = normalize(sql);
-        String lower = statement.toLowerCase(Locale.ROOT);
-        if (!lower.startsWith("select") && !lower.startsWith("with")
-                && !lower.startsWith("show") && !lower.startsWith("describe")
-                && !lower.startsWith("summarize")) {
-            throw new IllegalArgumentException(
-                    "Only read-only queries are allowed (SELECT/WITH/SHOW/DESCRIBE/SUMMARIZE)");
-        }
-        if (statement.contains(";")) {
-            throw new IllegalArgumentException("Only a single statement is allowed (no semicolon)");
-        }
+        return find(sql, maxRows, null);
+    }
 
-        int limit = Math.clamp(maxRows, 1, HARD_MAX_ROWS);
-        String executable = isMetadataStatement(lower) ? statement
-                : "SELECT * FROM (" + statement + ") AS result LIMIT " + limit;
-
-        List<Map<String, Object>> rows = jdbc.query(executable, (rs, rowNum) -> {
-            var row = new LinkedHashMap<String, Object>();
-            var meta = rs.getMetaData();
-            for (int i = 1; i <= meta.getColumnCount(); i++) {
-                row.put(meta.getColumnLabel(i), rs.getObject(i));
+    public List<Map<String, Object>> find(String sql, int maxRows, QueryContext context) {
+        long started = System.nanoTime();
+        try {
+            String statement = normalize(sql);
+            String lower = statement.toLowerCase(Locale.ROOT);
+            if (!lower.startsWith("select") && !lower.startsWith("with")
+                    && !lower.startsWith("show") && !lower.startsWith("describe")
+                    && !lower.startsWith("summarize")) {
+                throw new IllegalArgumentException(
+                        "Only read-only queries are allowed (SELECT/WITH/SHOW/DESCRIBE/SUMMARIZE)");
             }
-            return row;
-        });
-        return isMetadataStatement(lower) && rows.size() > limit ? rows.subList(0, limit) : rows;
+            if (statement.contains(";")) {
+                throw new IllegalArgumentException("Only a single statement is allowed (no semicolon)");
+            }
+
+            int limit = Math.clamp(maxRows, 1, HARD_MAX_ROWS);
+            String executable = isMetadataStatement(lower) ? statement
+                    : "SELECT * FROM (" + statement + ") AS result LIMIT " + limit;
+
+            List<Map<String, Object>> rows = jdbc.query(executable, (rs, rowNum) -> {
+                var row = new LinkedHashMap<String, Object>();
+                var meta = rs.getMetaData();
+                for (int i = 1; i <= meta.getColumnCount(); i++) {
+                    row.put(meta.getColumnLabel(i), rs.getObject(i));
+                }
+                return row;
+            });
+            List<Map<String, Object>> result = isMetadataStatement(lower) && rows.size() > limit
+                    ? rows.subList(0, limit) : rows;
+            interactionLog.logQuery(context, statement, result.size(), elapsedMillis(started), true, null);
+            return result;
+        } catch (RuntimeException e) {
+            interactionLog.logQuery(context, sql, 0, elapsedMillis(started), false, e.getClass().getSimpleName());
+            throw e;
+        }
+    }
+
+    private static long elapsedMillis(long started) {
+        return (System.nanoTime() - started) / 1_000_000;
     }
 }

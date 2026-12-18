@@ -1,0 +1,248 @@
+{
+  "version": "1.0",
+  "name": "dutch-railways-march-2025",
+  "description": "Dutch railway service stops from March 2025, stored in DuckDB as one row per service stop.",
+  "aiContext": {
+    "instructions": [
+      "Prefer query_metrics for counts, delays, cancellations, and breakdowns.",
+      "Use stationName for human-readable station names and stationCode for exact codes.",
+      "Delays are stored in minutes; null means the train did not arrive or depart at that stop.",
+      "A service can have several stop rows; use serviceCount when counting trains/services."
+    ],
+    "synonyms": [
+      "railway",
+      "train",
+      "trains",
+      "station",
+      "stations",
+      "delay",
+      "delays",
+      "cancelled",
+      "canceled"
+    ],
+    "examples": [
+      "Which station had the most delayed departures?",
+      "How many trains were completely cancelled per company?",
+      "What was the average maximum delay by service type?"
+    ]
+  },
+  "datasets": [
+    {
+      "name": "services",
+      "source": "main.services",
+      "description": "One row per stop of a train service in March 2025. About 1.9 million rows.",
+      "aiContext": {
+        "instructions": [
+          "Group by serviceDate for trends, serviceType or company for comparisons, and stationName for station rankings.",
+          "Use filters such as serviceDate=2025-03-14, stationName contains Utrecht, or arrivalDelay>=5."
+        ],
+        "synonyms": [
+          "services table",
+          "railway services",
+          "train services",
+          "stops"
+        ],
+        "examples": []
+      },
+      "fields": [
+        {
+          "name": "serviceId",
+          "expression": "Service:RDT-ID",
+          "datatype": "Integer",
+          "description": "Stable identifier for a train service.",
+          "aiContext": { "synonyms": ["service id", "train service id"], "examples": [] }
+        },
+        {
+          "name": "serviceDate",
+          "expression": "Service:Date",
+          "datatype": "Date",
+          "description": "Calendar date of the service in March 2025.",
+          "aiContext": { "synonyms": ["date", "day", "travel date"], "examples": ["2025-03-14"] }
+        },
+        {
+          "name": "serviceType",
+          "expression": "Service:Type",
+          "datatype": "String",
+          "description": "Service type, such as Intercity, Sprinter, or Nightjet.",
+          "aiContext": { "synonyms": ["train type", "service category"], "examples": ["Intercity", "Sprinter"] }
+        },
+        {
+          "name": "company",
+          "expression": "Service:Company",
+          "datatype": "String",
+          "description": "Operator of the service.",
+          "aiContext": { "synonyms": ["operator", "carrier"], "examples": ["NS", "NS Int"] }
+        },
+        {
+          "name": "trainNumber",
+          "expression": "Service:Train number",
+          "datatype": "Integer",
+          "description": "Train number shown to passengers.",
+          "aiContext": { "synonyms": ["train nr", "train no"], "examples": ["21461"] }
+        },
+        {
+          "name": "completelyCancelled",
+          "expression": "Service:Completely cancelled",
+          "datatype": "Boolean",
+          "description": "True when the whole service was cancelled.",
+          "aiContext": { "synonyms": ["full cancellation", "cancelled service"], "examples": ["true", "false"] }
+        },
+        {
+          "name": "partlyCancelled",
+          "expression": "Service:Partly cancelled",
+          "datatype": "Boolean",
+          "description": "True when part of the service was cancelled.",
+          "aiContext": { "synonyms": ["partial cancellation"], "examples": ["true", "false"] }
+        },
+        {
+          "name": "maximumDelay",
+          "expression": "Service:Maximum delay",
+          "datatype": "Integer",
+          "description": "Maximum delay in minutes recorded for the service.",
+          "aiContext": { "synonyms": ["worst delay", "service delay"], "examples": ["0", "44"] }
+        },
+        {
+          "name": "stopId",
+          "expression": "Stop:RDT-ID",
+          "datatype": "Integer",
+          "description": "Stable identifier for a service stop.",
+          "aiContext": { "synonyms": ["stop id"], "examples": [] }
+        },
+        {
+          "name": "stationCode",
+          "expression": "Stop:Station code",
+          "datatype": "String",
+          "description": "Short station code, such as ASD or UTR.",
+          "aiContext": { "synonyms": ["station abbreviation", "station code"], "examples": ["ASD", "UTR"] }
+        },
+        {
+          "name": "stationName",
+          "expression": "Stop:Station name",
+          "datatype": "String",
+          "description": "Human-readable station name.",
+          "aiContext": { "synonyms": ["station", "stop name"], "examples": ["Amsterdam Centraal", "Utrecht Centraal"] }
+        },
+        {
+          "name": "arrivalTime",
+          "expression": "Stop:Arrival time",
+          "datatype": "Timestamp",
+          "description": "Scheduled arrival time at the stop.",
+          "aiContext": { "synonyms": ["arrival"], "examples": ["2025-03-01 02:14:00+01"] }
+        },
+        {
+          "name": "arrivalDelay",
+          "expression": "Stop:Arrival delay",
+          "datatype": "Integer",
+          "description": "Arrival delay in minutes; null when there is no arrival at this stop.",
+          "aiContext": { "synonyms": ["late arrival"], "examples": ["0", "3"] }
+        },
+        {
+          "name": "arrivalCancelled",
+          "expression": "Stop:Arrival cancelled",
+          "datatype": "Boolean",
+          "description": "True when the arrival at this stop was cancelled.",
+          "aiContext": { "synonyms": ["cancelled arrival"], "examples": ["true", "false"] }
+        },
+        {
+          "name": "departureTime",
+          "expression": "Stop:Departure time",
+          "datatype": "Timestamp",
+          "description": "Scheduled departure time from the stop.",
+          "aiContext": { "synonyms": ["departure"], "examples": ["2025-03-01 02:01:00+01"] }
+        },
+        {
+          "name": "departureDelay",
+          "expression": "Stop:Departure delay",
+          "datatype": "Integer",
+          "description": "Departure delay in minutes; null when there is no departure from this stop.",
+          "aiContext": { "synonyms": ["late departure"], "examples": ["0", "5"] }
+        },
+        {
+          "name": "departureCancelled",
+          "expression": "Stop:Departure cancelled",
+          "datatype": "Boolean",
+          "description": "True when the departure from this stop was cancelled.",
+          "aiContext": { "synonyms": ["cancelled departure"], "examples": ["true", "false"] }
+        }
+      ],
+      "metrics": [
+        {
+          "name": "stopCount",
+          "aggregation": "count_rows",
+          "description": "Number of service-stop rows. Use for stop-level questions.",
+          "aiContext": { "synonyms": ["stops", "rows"], "examples": [] }
+        },
+        {
+          "name": "serviceCount",
+          "aggregation": "count_distinct",
+          "field": "serviceId",
+          "description": "Number of distinct train services. Use for train/service questions.",
+          "aiContext": { "synonyms": ["trains", "services"], "examples": [] }
+        },
+        {
+          "name": "stationCount",
+          "aggregation": "count_distinct",
+          "field": "stationName",
+          "description": "Number of distinct station names.",
+          "aiContext": { "synonyms": ["unique stations"], "examples": [] }
+        },
+        {
+          "name": "averageArrivalDelay",
+          "aggregation": "avg",
+          "field": "arrivalDelay",
+          "description": "Average arrival delay in minutes over non-null arrivals.",
+          "aiContext": { "synonyms": ["mean arrival delay"], "examples": [] }
+        },
+        {
+          "name": "averageDepartureDelay",
+          "aggregation": "avg",
+          "field": "departureDelay",
+          "description": "Average departure delay in minutes over non-null departures.",
+          "aiContext": { "synonyms": ["mean departure delay"], "examples": [] }
+        },
+        {
+          "name": "averageMaximumDelay",
+          "aggregation": "avg",
+          "field": "maximumDelay",
+          "description": "Average of the maximum delay recorded per service.",
+          "aiContext": { "synonyms": ["mean maximum delay"], "examples": [] }
+        },
+        {
+          "name": "maximumServiceDelay",
+          "aggregation": "max",
+          "field": "maximumDelay",
+          "description": "Largest maximum delay recorded for any service.",
+          "aiContext": { "synonyms": ["worst delay", "longest delay"], "examples": [] }
+        },
+        {
+          "name": "completelyCancelledServices",
+          "aggregation": "count_if",
+          "field": "completelyCancelled",
+          "description": "Number of service-stop rows belonging to completely cancelled services.",
+          "aiContext": { "synonyms": ["fully cancelled"], "examples": [] }
+        },
+        {
+          "name": "partlyCancelledServices",
+          "aggregation": "count_if",
+          "field": "partlyCancelled",
+          "description": "Number of service-stop rows belonging to partly cancelled services.",
+          "aiContext": { "synonyms": ["partially cancelled"], "examples": [] }
+        },
+        {
+          "name": "cancelledArrivals",
+          "aggregation": "count_if",
+          "field": "arrivalCancelled",
+          "description": "Number of cancelled arrivals at stops.",
+          "aiContext": { "synonyms": ["missed arrivals"], "examples": [] }
+        },
+        {
+          "name": "cancelledDepartures",
+          "aggregation": "count_if",
+          "field": "departureCancelled",
+          "description": "Number of cancelled departures from stops.",
+          "aiContext": { "synonyms": ["missed departures"], "examples": [] }
+        }
+      ]
+    }
+  ]
+}

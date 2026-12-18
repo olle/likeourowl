@@ -8,6 +8,8 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jline.reader.EndOfFileException;
@@ -24,30 +26,26 @@ import org.springframework.shell.core.command.annotation.Arguments;
 import org.springframework.shell.core.command.annotation.Command;
 import org.springframework.stereotype.Component;
 
-/**
- * Shell commands for talking to the model.
- * <p>
- * The conversation lives in memory for as long as the shell runs, so
- * {@code ask} and {@code chat} share the same context. Answers are streamed to
- * the terminal as they are generated.
- */
+import com.studiomediatech.example.ai.tracking.Hashes;
+import com.studiomediatech.example.ai.tracking.InteractionLogService;
+
 @Component
 @Profile("cli")
 class ChatCommands {
 
-    /**
-     * Keeps the conversation from growing past the model's context window; the
-     * oldest exchanges are dropped first.
-     */
     private static final int MAX_HISTORY_MESSAGES = 20;
 
     private final ChatClient chatClient;
+    private final InteractionLogService interactions;
     private final String baseUrl;
     private final List<Message> history = new ArrayList<>();
+    private String conversationId = UUID.randomUUID().toString();
 
-    ChatCommands(ChatClient chatClient, OpenAiCommonProperties connectionProperties) {
+    ChatCommands(ChatClient chatClient, OpenAiCommonProperties connectionProperties,
+            InteractionLogService interactions) {
         this.chatClient = chatClient;
         this.baseUrl = connectionProperties.getBaseUrl();
+        this.interactions = interactions;
     }
 
     @Command(name = "ask", group = "LikeOurOwl", description = "Ask a single question about the railway data",
@@ -72,9 +70,9 @@ class ChatCommands {
             String line;
             try {
                 line = in.readInput("you> ");
-            } catch (EndOfFileException e) { // Ctrl+D
+            } catch (EndOfFileException e) {
                 return;
-            } catch (UserInterruptException e) { // Ctrl+C
+            } catch (UserInterruptException e) {
                 out.println();
                 return;
             }
@@ -103,6 +101,7 @@ class ChatCommands {
 
     private void forget(PrintWriter out) {
         history.clear();
+        conversationId = UUID.randomUUID().toString();
         out.println("Conversation cleared.");
         out.flush();
     }
@@ -110,6 +109,8 @@ class ChatCommands {
     private void reply(String question, PrintWriter out) {
         StringBuilder answer = new StringBuilder();
         AtomicBoolean printing = new AtomicBoolean(false);
+        long started = System.nanoTime();
+        String interactionId = interactions.start("cli", conversationId, Hashes.sha256(question));
 
         out.print("owl> ");
         out.flush();
@@ -117,11 +118,10 @@ class ChatCommands {
             chatClient.prompt()
                     .messages(history)
                     .user(question)
+                    .toolContext(Map.of("interactionId", interactionId))
                     .stream()
                     .content()
                     .doOnNext(chunk -> {
-                        // Models often start with blank lines; skip them so the
-                        // answer begins right after the "owl>" prefix.
                         String text = printing.get() ? chunk : chunk.stripLeading();
                         if (text.isEmpty()) {
                             return;
@@ -132,7 +132,9 @@ class ChatCommands {
                         answer.append(text);
                     })
                     .blockLast();
+            interactions.complete(interactionId, true, null, elapsedMillis(started));
         } catch (Exception e) {
+            interactions.complete(interactionId, false, e.getClass().getSimpleName(), elapsedMillis(started));
             out.println();
             out.println("! Model call failed: " + rootCauseMessage(e));
             if (looksLikeConnectionProblem(e)) {
@@ -153,6 +155,10 @@ class ChatCommands {
         while (history.size() > MAX_HISTORY_MESSAGES) {
             history.removeFirst();
         }
+    }
+
+    private static long elapsedMillis(long started) {
+        return (System.nanoTime() - started) / 1_000_000;
     }
 
     private static String rootCauseMessage(Throwable throwable) {
